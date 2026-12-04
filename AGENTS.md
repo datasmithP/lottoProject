@@ -93,3 +93,23 @@ npm.cmd --prefix frontend run build
   - `feat/<name>`, `fix/<name>`: 개별 기능/수정 작업 브랜치 (`dev`에서 분기)
 - **커밋 컨벤션**: Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`, `test(scope): ...`, `docs: ...`, `chore: ...`)
 - **추적 파일 주의**: 런타임 SQLite DB(`backend/data/*.db`), `.venv`, `node_modules`, `dist`는 커밋하지 않는다. 오프라인 테스트 시드인 `backend/data/sample_draws.json`은 계속 Git으로 관리한다.
+
+---
+
+## 6. 다음 작업 계획 (Phase 5+ 앱화 로드맵)
+
+> 아래 항목은 **다음 세션에서 이어서 구현할 예정**인 확장 계획이다. 작업 착수 시 `dev`에서 해당 `feat/*` 브랜치를 분기해 진행한다.
+
+### Phase 5 (1순위 예정) — PC 원클릭 데스크톱 앱 (`feat/desktop-app`)
+- **목표**: 터미널 2개를 직접 띄우지 않고 아이콘 더블클릭 한 번으로 독립 앱 창에서 바로 사용.
+- **구현 범위**:
+  1. `backend/app/main.py`에서 빌드된 `frontend/dist` 정적 파일 및 SPA 폴백 서빙 추가 (`/api/*` 라우터 우선, 기존 테스트·Vite 개발 프록시 호환 유지).
+  2. `backend/app/desktop.py` 실행기 구현: 미사용 로컬 포트 자동 할당 → `uvicorn` 백그라운드 스레드 구동 → `/api/health` 대기 → Chrome/Edge `--app=http://127.0.0.1:{port}` 독립 프로필 앱 창 실행 → 창 종료 시 백엔드 서버 자동 정상 종료.
+  3. 콘솔 창 없는 원클릭 런처(`start_app.vbs`, `start_app.cmd`), 커스텀 아이콘(`desktop/lotto_ev.ico`), 바탕화면 바로가기 생성 스크립트(`scripts/create_desktop_shortcut.ps1`) 추가.
+  4. `pytest` 정적 서빙 테스트 추가 및 실제 앱 창 기동·종료 검증.
+
+### 추후 확장 옵션 (Backlog)
+- **Option 2 — Windows 독립 `.exe` 배포판 (`feat/windows-exe`)**: Python/Node 미설치 PC용 `pywebview` + `PyInstaller` 패키징.
+- **Option 3 — 모바일·PC 공용 웹 배포 + PWA (`feat/pwa-deploy`)**: Web App Manifest/아이콘 추가 + Docker/클라우드(Render·Fly.io 등) 배포로 아이폰·안드로이드 "홈 화면에 추가" 지원.
+- **Option 4 — 안드로이드 `.apk` (`feat/capacitor-android`)**: Capacitor로 React 앱 패키징 (클라우드 백엔드 연결 또는 분석 엔진 TypeScript 이식 선택).
+
