@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #020617;
+    color: #f1f5f9;
+  }
+}
+
+/* Custom sleek range slider */
+input[type='range'].lotto-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #1e293b;
+  outline: none;
+}
+
+input[type='range'].lotto-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #38bdf8;
+  border: 2px solid #0f172a;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+input[type='range'].lotto-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
