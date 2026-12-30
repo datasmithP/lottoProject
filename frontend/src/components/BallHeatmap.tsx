@@ -118,7 +118,7 @@ export const BallHeatmap: React.FC<BallHeatmapProps> = ({
       </div>
 
       {/* 7x7 Lotto Slip Grid (1..45) */}
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-7 gap-1 sm:gap-2">
         {balls.map((ball) => {
           const isSelected = selectedNumbers.includes(ball.number);
           return (
@@ -127,17 +127,17 @@ export const BallHeatmap: React.FC<BallHeatmapProps> = ({
               type="button"
               onClick={() => onToggleNumber(ball.number)}
               className={[
-                'rounded-xl border p-1.5 sm:p-2 flex flex-col items-center justify-center transition-all cursor-pointer select-none',
+                'rounded-lg sm:rounded-xl border p-1 sm:p-2 flex flex-col items-center justify-center transition-all cursor-pointer select-none min-w-0',
                 getCellStyle(ball, isSelected),
               ].join(' ')}
               title={`${ball.number}번 | 출현 ${ball.count}회 | Z=${ball.z_score} | 미출현 ${ball.gap}회 | EV=${ball.ev_score}`}
             >
-              <span className="text-sm sm:text-base font-bold font-mono leading-none">
+              <span className="text-xs sm:text-base font-bold font-mono leading-none">
                 {ball.number}
               </span>
               <span
                 className={[
-                  'text-[10px] font-mono mt-1 leading-none',
+                  'text-[9px] sm:text-[10px] font-mono mt-1 leading-none truncate max-w-full',
                   isSelected ? 'text-slate-900 font-semibold' : 'opacity-80',
                 ].join(' ')}
               >

@@ -1,3 +1,12 @@
+import {
+  getStaticDatasetMeta,
+  localAnalyzeCombo,
+  localCompareStrategies,
+  localFetchBacktest,
+  localFetchOverview,
+  localRecommend,
+  type StaticDatasetMeta,
+} from './engine/localService';
 import type {
   AnalyzeComboResponse,
   BacktestResponse,
@@ -8,7 +17,29 @@ import type {
   SyncResponse,
 } from './types';
 
-async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
+export type DataMode = 'api' | 'static';
+
+const CONFIGURED_MODE = (
+  (import.meta.env.VITE_DATA_MODE as string | undefined) ?? 'auto'
+).toLowerCase();
+
+const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').replace(
+  /\/+$/,
+  '',
+);
+
+let activeMode: DataMode = CONFIGURED_MODE === 'static' ? 'static' : 'api';
+
+export function getActiveDataMode(): DataMode {
+  return activeMode;
+}
+
+export function getStaticDatasetInfo(): StaticDatasetMeta {
+  return getStaticDatasetMeta();
+}
+
+async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+  const url = `${API_BASE}${path}`;
   const res = await fetch(url, {
     headers: {
       'Content-Type': 'application/json',
@@ -34,11 +65,35 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function fetchOverview(): Promise<OverviewResponse> {
-  return apiFetch<OverviewResponse>('/api/stats/overview');
+export async function fetchOverview(forceReload = false): Promise<OverviewResponse> {
+  if (CONFIGURED_MODE === 'static' || activeMode === 'static') {
+    activeMode = 'static';
+    return localFetchOverview(forceReload);
+  }
+
+  try {
+    return await apiFetch<OverviewResponse>('/api/stats/overview');
+  } catch (err) {
+    if (CONFIGURED_MODE === 'api') {
+      throw err;
+    }
+    // Seamless static fallback when no local FastAPI backend is reachable
+    activeMode = 'static';
+    return localFetchOverview(forceReload);
+  }
+}
+
+export async function reloadStaticDataset(): Promise<OverviewResponse> {
+  activeMode = 'static';
+  return localFetchOverview(true);
 }
 
 export function triggerSync(mode: 'latest' | 'full'): Promise<SyncResponse> {
+  if (activeMode === 'static') {
+    return Promise.reject(
+      new Error('정적 웹 모드에서는 매주 토요일 자동 갱신으로 당첨 데이터가 업데이트됩니다.'),
+    );
+  }
   return apiFetch<SyncResponse>('/api/sync', {
     method: 'POST',
     body: JSON.stringify({ mode }),
@@ -56,6 +111,9 @@ export function compareStrategiesApi(
   strategyB: StrategyPayload,
   nGames = 5,
 ): Promise<CompareResponse> {
+  if (activeMode === 'static') {
+    return localCompareStrategies(strategyA, strategyB, nGames);
+  }
   return apiFetch<CompareResponse>('/api/compare', {
     method: 'POST',
     body: JSON.stringify({
@@ -69,6 +127,9 @@ export function compareStrategiesApi(
 export function recommendApi(
   payload: StrategyPayload & { n_games?: number },
 ): Promise<StrategyResult> {
+  if (activeMode === 'static') {
+    return localRecommend(payload);
+  }
   return apiFetch<StrategyResult>('/api/recommend', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -76,6 +137,9 @@ export function recommendApi(
 }
 
 export function analyzeComboApi(numbers: number[]): Promise<AnalyzeComboResponse> {
+  if (activeMode === 'static') {
+    return localAnalyzeCombo(numbers);
+  }
   return apiFetch<AnalyzeComboResponse>('/api/analyze-combo', {
     method: 'POST',
     body: JSON.stringify({ numbers }),
@@ -83,6 +147,9 @@ export function analyzeComboApi(numbers: number[]): Promise<AnalyzeComboResponse
 }
 
 export function fetchBacktest(startRound = 100, gamesPerRound = 5): Promise<BacktestResponse> {
+  if (activeMode === 'static') {
+    return localFetchBacktest(startRound, gamesPerRound);
+  }
   return apiFetch<BacktestResponse>(
     `/api/backtest?start_round=${encodeURIComponent(startRound)}&games_per_round=${encodeURIComponent(gamesPerRound)}`,
   );
@@ -104,4 +171,25 @@ export function formatKrwEok(krw: number): string {
 export function formatDateYmd(ymd: string | null | undefined): string {
   if (!ymd || ymd.length < 8) return '-';
   return `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+}
+
+export function formatIsoDateTimeKst(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+    return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')} KST`;
+  } catch {
+    return iso.slice(0, 16).replace('T', ' ');
+  }
 }

@@ -1,7 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Sliders, Grid3X3, FlaskConical } from 'lucide-react';
 import type { OverviewResponse, SyncResponse } from './types';
-import { fetchOverview, triggerSync } from './api';
+import {
+  fetchOverview,
+  getActiveDataMode,
+  getStaticDatasetInfo,
+  reloadStaticDataset,
+  triggerSync,
+  type DataMode,
+} from './api';
 import { RandomnessBanner } from './components/RandomnessBanner';
 import { WeightStudio } from './components/WeightStudio';
 import { BallHeatmap } from './components/BallHeatmap';
@@ -10,9 +17,16 @@ import { BacktestPanel } from './components/BacktestPanel';
 
 type ActiveTab = 'studio' | 'anatomy' | 'backtest';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('studio');
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [dataMode, setDataMode] = useState<DataMode>(getActiveDataMode());
+  const [datasetUpdatedAt, setDatasetUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +37,24 @@ export function App() {
     detail?: SyncResponse;
   } | null>(null);
 
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([9, 18, 29, 36, 41, 44]);
+
+  useEffect(() => {
+    const onBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => {
+      setInstallPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -31,8 +62,13 @@ export function App() {
     try {
       const data = await fetchOverview();
       setOverview(data);
+      const mode = getActiveDataMode();
+      setDataMode(mode);
+      if (mode === 'static') {
+        setDatasetUpdatedAt(getStaticDatasetInfo().updated_at);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '백엔드 API에 연결할 수 없습니다.');
+      setError(err instanceof Error ? err.message : '데이터를 불러올 수 없습니다.');
     } finally {
       setLoading(false);
     }
@@ -69,6 +105,41 @@ export function App() {
     }
   };
 
+  const handleReloadStatic = async () => {
+    setSyncing(true);
+    setSyncStatus(null);
+    try {
+      const data = await reloadStaticDataset();
+      setOverview(data);
+      setDataMode('static');
+      const meta = getStaticDatasetInfo();
+      setDatasetUpdatedAt(meta.updated_at);
+      setSyncStatus({
+        type: 'success',
+        message: `최신 데이터를 다시 불러왔습니다 · 최신 제${data.latest_draw?.round_no ?? '-'}회 · 누적 ${data.total_draws.toLocaleString()}회차`,
+      });
+    } catch (err) {
+      setSyncStatus({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : '최신 데이터 새로고침에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  };
+
   const handleToggleNumber = (num: number) => {
     setSelectedNumbers((prev) => {
       if (prev.includes(num)) {
@@ -92,7 +163,7 @@ export function App() {
       <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center p-6">
         <div className="text-center space-y-2">
           <div className="text-base font-bold text-white">Lotto 6/45 Science &amp; EV Optimizer</div>
-          <div className="text-xs text-slate-400">통계 엔진과 시드 데이터를 불러오는 중입니다...</div>
+          <div className="text-xs text-slate-400">통계 엔진과 전체 회차 데이터를 불러오는 중입니다...</div>
         </div>
       </div>
     );
@@ -102,7 +173,7 @@ export function App() {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center p-6">
         <div className="max-w-md rounded-2xl bg-slate-900 border border-rose-800/60 p-6 space-y-3 text-center">
-          <div className="text-sm font-bold text-rose-300">백엔드 서버 연결 오류</div>
+          <div className="text-sm font-bold text-rose-300">데이터 로드 오류</div>
           <div className="text-xs text-slate-400">{error ?? '알 수 없는 오류'}</div>
           <button
             type="button"
@@ -116,38 +187,46 @@ export function App() {
     );
   }
 
-  const tabs: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
+  const tabs: Array<{ id: ActiveTab; label: string; mobileLabel: string; icon: React.ReactNode }> = [
     {
       id: 'studio',
       label: '가중치 비교 & 추천 스튜디오',
-      icon: <Sliders className="w-4 h-4" />,
+      mobileLabel: '추천 스튜디오',
+      icon: <Sliders className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'anatomy',
       label: '45개 번호 해부 & 내 번호 진단기',
-      icon: <Grid3X3 className="w-4 h-4" />,
+      mobileLabel: '내 번호 진단',
+      icon: <Grid3X3 className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'backtest',
       label: '전 회차 워크포워드 백테스트 & 필터 진실',
-      icon: <FlaskConical className="w-4 h-4" />,
+      mobileLabel: '백테스트',
+      icon: <FlaskConical className="w-4 h-4 shrink-0" />,
     },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col safe-area-bottom">
       <RandomnessBanner
         overview={overview}
+        dataMode={dataMode}
+        datasetUpdatedAt={datasetUpdatedAt}
         syncing={syncing}
         syncStatus={syncStatus}
+        canInstallPwa={installPrompt !== null}
         onSync={(mode) => void handleSync(mode)}
+        onReloadStatic={() => void handleReloadStatic()}
+        onInstallPwa={() => void handleInstallPwa()}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* Primary Navigation Tabs */}
         <nav
           aria-label="대시보드 탭"
-          className="flex flex-wrap gap-2 border-b border-slate-800 pb-3"
+          className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-slate-800 pb-3"
         >
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
@@ -157,14 +236,15 @@ export function App() {
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={[
-                  'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all border',
+                  'inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all border',
                   active
                     ? 'bg-sky-500/15 border-sky-400/60 text-sky-200 shadow-sm'
                     : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700',
                 ].join(' ')}
               >
                 {tab.icon}
-                {tab.label}
+                <span className="sm:hidden truncate">{tab.mobileLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
               </button>
             );
           })}
@@ -176,7 +256,7 @@ export function App() {
         )}
 
         {activeTab === 'anatomy' && (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start">
             <div className="xl:col-span-6">
               <BallHeatmap
                 balls={overview.balls}
@@ -199,9 +279,16 @@ export function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-900 py-4 text-center text-[11px] text-slate-500">
-        Lotto 6/45 Science &amp; EV Optimizer · 모든 조합의 당첨 확률은 1/8,145,060으로 동일하며,
-        복권은 오락 목적으로만 이용하시기 바랍니다.
+      <footer className="border-t border-slate-900 px-4 py-4 text-center text-[11px] text-slate-500 space-y-1">
+        <div>
+          Lotto 6/45 Science &amp; EV Optimizer · 모든 조합의 당첨 확률은 1/8,145,060으로 동일하며,
+          복권은 오락 목적으로만 이용하시기 바랍니다.
+        </div>
+        {dataMode === 'static' && (
+          <div className="text-slate-600">
+            모바일 브라우저 메뉴에서 &ldquo;홈 화면에 추가&rdquo;를 선택하면 앱처럼 바로 실행할 수 있습니다.
+          </div>
+        )}
       </footer>
     </div>
   );

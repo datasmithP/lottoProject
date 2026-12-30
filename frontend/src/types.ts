@@ -12,6 +12,10 @@ export interface DrawRecord {
   rank1_winners: number;
   rank1_prize: number;
   rank1_total_prize: number;
+  rank2_winners?: number;
+  rank2_prize?: number;
+  rank3_winners?: number;
+  rank3_prize?: number;
   auto_winners: number;
   manual_winners: number;
   semi_auto_winners: number;

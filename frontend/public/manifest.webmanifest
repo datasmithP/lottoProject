@@ -1,0 +1,26 @@
+{
+  "name": "Lotto 6/45 Science & EV Optimizer",
+  "short_name": "로또 EV 랩",
+  "description": "로또 6/45 무작위성 검증(1/8,145,060) · 6대 가중치 비교 · 2026 세법 기댓값(EV) 최적화",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

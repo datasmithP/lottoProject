@@ -1,0 +1,96 @@
+name: Weekly Lotto Draw Sync
+
+on:
+  schedule:
+    # Every Saturday after official 20:45 KST draw publication (UTC+9 -> 12:00 / 12:30 / 15:00 UTC)
+    - cron: "0 12 * * 6"
+    - cron: "30 12 * * 6"
+    - cron: "0 15 * * 6"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Sync mode (latest: incremental weekly, full: sweep all missing rounds)"
+        required: false
+        default: "latest"
+        type: choice
+        options:
+          - latest
+          - full
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "weekly-lotto-sync"
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.commit.outputs.updated }}
+      latest_round: ${{ steps.commit.outputs.latest_round }}
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lightweight crawler dependency
+        run: python -m pip install --upgrade pip && pip install "httpx>=0.28.0"
+
+      - name: Fetch latest Lotto 6/45 draw via 2026 3-step fallback crawler
+        id: sync_draws
+        env:
+          SYNC_MODE: ${{ inputs.mode || 'latest' }}
+        run: |
+          python backend/scripts/sync_static_draws.py \
+            --mode "$SYNC_MODE" \
+            --output frontend/public/data/draws.json \
+            --allow-network-failure | tee sync_result.json
+
+      - name: Commit & push draws.json if updated
+        id: commit
+        run: |
+          if git diff --quiet frontend/public/data/draws.json; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "### 주간 로또 데이터 점검 완료" >> "$GITHUB_STEP_SUMMARY"
+            echo "- 신규 반영된 회차가 없습니다 (이미 최신 상태이거나 대기열 응답)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          LATEST_ROUND=$(python -c "import json; d=json.load(open('frontend/public/data/draws.json', encoding='utf-8')); print(d.get('latest_round', ''))")
+          ROUNDS_COUNT=$(python -c "import json; d=json.load(open('frontend/public/data/draws.json', encoding='utf-8')); print(d.get('rounds_count', ''))")
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/public/data/draws.json
+          git commit -m "chore(data): sync lotto draws through round #${LATEST_ROUND}"
+          git push origin main
+
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+          echo "latest_round=${LATEST_ROUND}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 주간 로또 데이터 업데이트 완료"
+            echo "- 최신 반영 회차: **제${LATEST_ROUND}회**"
+            echo "- 누적 회차 수: **${ROUNDS_COUNT}회**"
+            echo "- GitHub Pages 자동 재배포를 트리거합니다."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.updated == 'true'
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      ref: main
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
