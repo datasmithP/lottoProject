@@ -5,6 +5,7 @@ import {
   localFetchBacktest,
   localFetchOverview,
   localRecommend,
+  localSimplePick,
   type StaticDatasetMeta,
 } from './engine/localService';
 import type {
@@ -13,6 +14,8 @@ import type {
   CompareResponse,
   FactorWeights,
   OverviewResponse,
+  SimplePickResponse,
+  SimpleRecipeOptions,
   StrategyResult,
   SyncResponse,
 } from './types';
@@ -153,6 +156,18 @@ export function fetchBacktest(startRound = 100, gamesPerRound = 5): Promise<Back
   return apiFetch<BacktestResponse>(
     `/api/backtest?start_round=${encodeURIComponent(startRound)}&games_per_round=${encodeURIComponent(gamesPerRound)}`,
   );
+}
+
+export function simplePickApi(
+  options: Partial<SimpleRecipeOptions> = {},
+): Promise<SimplePickResponse> {
+  if (activeMode === 'static') {
+    return localSimplePick(options);
+  }
+  return apiFetch<SimplePickResponse>('/api/simple-pick', {
+    method: 'POST',
+    body: JSON.stringify(options),
+  });
 }
 
 export function formatKrwEok(krw: number): string {

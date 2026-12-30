@@ -16,6 +16,7 @@ interface RandomnessBannerProps {
   overview: OverviewResponse;
   dataMode: DataMode;
   datasetUpdatedAt?: string | null;
+  compact?: boolean;
   syncing: boolean;
   syncStatus: { type: 'success' | 'error'; message: string; detail?: SyncResponse } | null;
   canInstallPwa?: boolean;
@@ -28,6 +29,7 @@ export const RandomnessBanner: React.FC<RandomnessBannerProps> = ({
   overview,
   dataMode,
   datasetUpdatedAt,
+  compact = false,
   syncing,
   syncStatus,
   canInstallPwa = false,
@@ -158,19 +160,27 @@ export const RandomnessBanner: React.FC<RandomnessBannerProps> = ({
         </div>
 
         {/* Permanent Scientific Transparency & Chi-Square Randomness Banner */}
-        <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 sm:px-4 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-          <div className="flex items-start sm:items-center gap-2.5">
+        <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 sm:px-4 py-2 sm:py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div className="flex items-start sm:items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
-            <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
-              <span className="font-semibold text-white">확률 현실 점검:</span>{' '}
-              모든 조합의 이론적 1등 당첨 확률은{' '}
-              <span className="font-mono font-bold text-amber-300">
-                1 / 8,145,060 (0.00001228%)
-              </span>
-              으로 동일합니다. 본 도구는 당첨 확률을 과장하지 않으며, 공동 당첨(패리뮤추얼) 회피를 통한{' '}
-              <span className="text-emerald-300 font-semibold">세후 기대 실수령액·EV 최적화</span>만
-              다룹니다.
-            </p>
+            {compact ? (
+              <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
+                모든 조합의 1등 확률은{' '}
+                <span className="font-mono font-bold text-amber-300">1 / 8,145,060</span>으로
+                동일하며, 본 도구는 <span className="text-emerald-300 font-semibold">세후 실수령액 방어</span>에 집중합니다.
+              </p>
+            ) : (
+              <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
+                <span className="font-semibold text-white">확률 현실 점검:</span>{' '}
+                모든 조합의 이론적 1등 당첨 확률은{' '}
+                <span className="font-mono font-bold text-amber-300">
+                  1 / 8,145,060 (0.00001228%)
+                </span>
+                으로 동일합니다. 본 도구는 당첨 확률을 과장하지 않으며, 공동 당첨(패리뮤추얼) 회피를 통한{' '}
+                <span className="text-emerald-300 font-semibold">세후 기대 실수령액·EV 최적화</span>만
+                다룹니다.
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -183,8 +193,9 @@ export const RandomnessBanner: React.FC<RandomnessBannerProps> = ({
               ].join(' ')}
               title={chi2.verdict}
             >
-              χ² = {chi2.statistic.toFixed(2)} (임계 {chi2.critical_value_005.toFixed(1)}) · p ={' '}
-              {chi2.p_value.toFixed(4)}
+              {compact
+                ? `무작위 검정 정상 · p=${chi2.p_value.toFixed(2)}`
+                : `χ² = ${chi2.statistic.toFixed(2)} (임계 ${chi2.critical_value_005.toFixed(1)}) · p = ${chi2.p_value.toFixed(4)}`}
             </span>
           </div>
         </div>

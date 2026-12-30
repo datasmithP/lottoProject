@@ -174,3 +174,25 @@ def test_sync_endpoint_updates_db_and_invalidates_cache(api_client: TestClient) 
 
     health = api_client.get("/api/health").json()
     assert health["latest_draw"]["round_no"] == 1253
+
+
+def test_simple_pick_endpoint(api_client: TestClient) -> None:
+    resp = api_client.post(
+        "/api/simple-pick",
+        json={
+            "exclude_past_overlap": True,
+            "exclude_recent_repeat": True,
+            "avoid_crowded_patterns": True,
+            "balanced_structure": True,
+            "seed": 1234,
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    nums = data["game"]["numbers"]
+    assert len(nums) == 6
+    assert data["game"]["ev"]["theoretical_rank1_odds_label"] == "1 / 8,145,060"
+    assert data["game"]["best_historical_match"]["max_match_count"] < 5
+    assert all(n not in data["excluded_numbers"] for n in nums)
+    assert 100 <= sum(nums) <= 175
+    assert data["plain_summary"]["ev_gross_per_1000"] > 540.0

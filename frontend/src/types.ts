@@ -328,3 +328,31 @@ export interface SyncResponse {
   latest_round: number | null;
   warnings: string[];
 }
+
+export interface SimpleRecipeOptions {
+  exclude_past_overlap: boolean;
+  exclude_recent_repeat: boolean;
+  avoid_crowded_patterns: boolean;
+  balanced_structure: boolean;
+}
+
+export interface SimplePickResponse {
+  game: RecommendedGame;
+  options: SimpleRecipeOptions;
+  excluded_numbers: number[];
+  consecutive_streak_numbers: number[];
+  recent3_repeat_numbers: number[];
+  total_draws_checked: number;
+  latest_round: number | null;
+  candidate_pool_size: number;
+  passed_filter_count: number;
+  plain_summary: {
+    estimated_net_rank1_krw: number;
+    crowded_reference_net_krw: number;
+    defense_multiple: number;
+    ev_gross_per_1000: number;
+    ev_vs_uniform_pct: number;
+    popularity_label: string;
+    highlights: string[];
+  };
+}

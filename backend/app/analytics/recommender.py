@@ -524,3 +524,149 @@ def compare_strategies(
         "ball_comparison": ball_comparison,
         "comparison_delta": diff,
     }
+
+
+def compute_recent_repeat_numbers(draws: list[dict[str, Any]]) -> tuple[list[int], list[int]]:
+    """Return (consecutive_streak_numbers, recent3_repeat_numbers) sorted ascending.
+
+    - consecutive_streak_numbers: numbers that appeared in both draws[-2] and draws[-1].
+    - recent3_repeat_numbers: numbers that appeared >= 2 times across the latest 3 draws.
+    """
+    if len(draws) < 2:
+        return [], []
+    last_set = set(int(x) for x in draws[-1]["numbers"])
+    prev_set = set(int(x) for x in draws[-2]["numbers"])
+    consecutive = sorted(last_set.intersection(prev_set))
+
+    counts: dict[int, int] = {}
+    for d in draws[-3:]:
+        for x in d["numbers"]:
+            num = int(x)
+            counts[num] = counts.get(num, 0) + 1
+    recent3_repeats = sorted(num for num, cnt in counts.items() if cnt >= 2)
+    return consecutive, recent3_repeats
+
+
+def generate_simple_recipe_pick(
+    draws: list[dict[str, Any]],
+    *,
+    exclude_past_overlap: bool = True,
+    exclude_recent_repeat: bool = True,
+    avoid_crowded_patterns: bool = True,
+    balanced_structure: bool = True,
+    n_candidates: int = 5_000,
+    seed: int | None = None,
+    popularity_model: PopularityModel | None = None,
+) -> dict[str, Any]:
+    """Generate a single clean combination using the everyday Simple Recipe filters."""
+    pop_model = popularity_model if popularity_model is not None else PopularityModel().fit(draws)
+    sales = pop_model.empirical_weekly_sales
+    auto_s = pop_model.empirical_auto_share
+
+    consecutive_nums, recent3_repeats = compute_recent_repeat_numbers(draws)
+    excluded_nums = list(recent3_repeats) if exclude_recent_repeat else []
+    excluded_set = set(excluded_nums)
+
+    # Guard against somehow excluding too many numbers
+    if len(excluded_set) > 35:
+        excluded_nums = list(consecutive_nums)
+        excluded_set = set(excluded_nums)
+
+    allowed_balls = np.array([n for n in range(1, 46) if n not in excluded_set], dtype=np.int32)
+    if avoid_crowded_patterns:
+        raw_scores = _normalize_mean_one(pop_model.ball_ev_scores())
+        allowed_weights = np.array([raw_scores[n - 1] for n in allowed_balls], dtype=np.float64)
+    else:
+        allowed_weights = np.ones(allowed_balls.shape[0], dtype=np.float64)
+
+    rng_seed = seed if seed is not None else secrets.randbits(64)
+    rng = np.random.default_rng(rng_seed)
+
+    # Sample candidates strictly from allowed_balls (zero chance of including excluded numbers)
+    n_allowed = allowed_balls.shape[0]
+    u = rng.uniform(1e-12, 1.0, size=(n_candidates, n_allowed))
+    keys = np.log(u) / np.maximum(allowed_weights, 1e-6)[None, :]
+    top6_pos = np.argpartition(keys, -6, axis=1)[:, -6:]
+    candidates = np.sort(allowed_balls[top6_pos], axis=1).astype(np.int32)
+    _, uniq_idx = np.unique(candidates, axis=0, return_index=True)
+    candidates = candidates[np.sort(uniq_idx)]
+
+    mask = np.ones(candidates.shape[0], dtype=np.bool_)
+    if exclude_past_overlap and draws:
+        hist_mat = _build_historical_binary_matrix(draws)
+        mask &= ~_has_5plus_historical_overlap(candidates, hist_mat)
+
+    if balanced_structure:
+        sums = candidates.sum(axis=1)
+        odds = (candidates % 2 == 1).sum(axis=1)
+        mask &= (sums >= 100) & (sums <= 175) & (odds >= 2) & (odds <= 4)
+
+    passed = candidates[mask]
+    passed_count = int(passed.shape[0])
+    if passed_count == 0:
+        passed = candidates
+
+    if avoid_crowded_patterns:
+        mults = pop_model.score_batch(passed)
+        order = np.argsort(mults)
+        elite_size = min(len(order), max(10, min(25, max(1, len(order) // 20))))
+        chosen_idx = int(order[int(rng.integers(0, elite_size))])
+        chosen_combo = [int(x) for x in passed[chosen_idx]]
+    else:
+        chosen_idx = int(rng.integers(0, passed.shape[0]))
+        chosen_combo = [int(x) for x in passed[chosen_idx]]
+
+    prev_numbers = draws[-1]["numbers"] if draws else None
+    pop_info = pop_model.score_combination(chosen_combo)
+    ev_info = calc_combination_ev(
+        manual_mult=pop_info["manual_mult"],
+        weekly_sales_krw=sales,
+        auto_share=auto_s,
+    )
+    structure = analyze_combination_structure(chosen_combo, prev_numbers=prev_numbers)
+    hist_match = find_best_historical_match(chosen_combo, draws)
+
+    crowded_ref = calc_combination_ev(manual_mult=12.0, weekly_sales_krw=sales, auto_share=auto_s)
+    crowded_net = max(1, int(crowded_ref["expected_rank1_net_krw"]))
+    defense_multiple = round(ev_info["expected_rank1_net_krw"] / crowded_net, 1)
+
+    highlights: list[str] = [
+        f"32~45 고번호 {structure['high_above_31_count']}개",
+        f"홀짝 {structure['odd_even_label']}",
+        f"역대 1등 최대 일치 {hist_match['max_match_count']}개",
+    ]
+    if excluded_nums:
+        highlights.append(f"최근 반복번호 {len(excluded_nums)}개 제외")
+
+    return {
+        "game": {
+            "game_index": 1,
+            "numbers": chosen_combo,
+            "structure": structure,
+            "popularity": pop_info,
+            "ev": ev_info,
+            "best_historical_match": hist_match,
+        },
+        "options": {
+            "exclude_past_overlap": exclude_past_overlap,
+            "exclude_recent_repeat": exclude_recent_repeat,
+            "avoid_crowded_patterns": avoid_crowded_patterns,
+            "balanced_structure": balanced_structure,
+        },
+        "excluded_numbers": excluded_nums,
+        "consecutive_streak_numbers": consecutive_nums,
+        "recent3_repeat_numbers": recent3_repeats,
+        "total_draws_checked": len(draws),
+        "latest_round": int(draws[-1]["round_no"]) if draws else None,
+        "candidate_pool_size": int(candidates.shape[0]),
+        "passed_filter_count": passed_count,
+        "plain_summary": {
+            "estimated_net_rank1_krw": ev_info["expected_rank1_net_krw"],
+            "crowded_reference_net_krw": crowded_net,
+            "defense_multiple": defense_multiple,
+            "ev_gross_per_1000": ev_info["ev_gross_per_1000"],
+            "ev_vs_uniform_pct": ev_info["ev_vs_uniform_pct"],
+            "popularity_label": pop_info["popularity_tier"],
+            "highlights": highlights,
+        },
+    }

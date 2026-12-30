@@ -10,6 +10,8 @@ import type {
   DrawRecord,
   NotableRound,
   OverviewResponse,
+  SimplePickResponse,
+  SimpleRecipeOptions,
 } from '../types';
 import { runWalkForwardBacktest } from './backtest';
 import { PopularityModel } from './popularity';
@@ -21,6 +23,7 @@ import {
   type StrategyConfigInput,
 } from './recommender';
 import { roundTo } from './rng';
+import { generateSimpleRecipePick } from './simpleRecipe';
 import {
   analyzeCombinationStructure,
   chiSquareUniformityTest,
@@ -296,4 +299,13 @@ export async function localFetchBacktest(
   });
   backtestCache.set(key, computed);
   return { ...computed, cached: false };
+}
+
+export async function localSimplePick(
+  options: Partial<SimpleRecipeOptions> = {},
+): Promise<SimplePickResponse> {
+  const draws = await loadStaticDraws();
+  return generateSimpleRecipePick(draws, options, {
+    popularityModel: cachedPopModel,
+  });
 }

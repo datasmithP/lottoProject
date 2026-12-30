@@ -12,7 +12,9 @@ from app.analytics.recommender import (
     ALL_MODEL_KEYS,
     compare_strategies,
     compute_factor_vectors,
+    compute_recent_repeat_numbers,
     generate_recommendations,
+    generate_simple_recipe_pick,
 )
 from app.db import DEFAULT_SEED_PATH
 
@@ -153,3 +155,39 @@ def test_walk_forward_backtest_strict_no_future_leakage(seed_draws: list[dict]) 
         by_key["ev_anti_popularity"]["avg_ev_gross_per_1000"]
         > by_key["uniform_baseline"]["avg_ev_gross_per_1000"]
     )
+
+
+def test_simple_recipe_pick_respects_all_filters(seed_draws: list[dict]) -> None:
+    consecutive, recent3 = compute_recent_repeat_numbers(seed_draws)
+    assert set(consecutive).issubset(set(recent3))
+
+    pick = generate_simple_recipe_pick(
+        seed_draws,
+        exclude_past_overlap=True,
+        exclude_recent_repeat=True,
+        avoid_crowded_patterns=True,
+        balanced_structure=True,
+        seed=202612,
+    )
+    nums = pick["game"]["numbers"]
+    assert len(nums) == 6
+    assert nums == sorted(set(nums))
+    assert pick["game"]["ev"]["theoretical_rank1_odds_label"] == "1 / 8,145,060"
+
+    # Must strictly exclude recent repeated/consecutive numbers
+    excluded = set(pick["excluded_numbers"])
+    assert excluded == set(recent3)
+    assert all(n not in excluded for n in nums)
+
+    # Must strictly avoid >=5 overlap with any historical draw
+    hist_sets = [set(d["numbers"]) for d in seed_draws]
+    assert all(len(set(nums).intersection(hs)) < 5 for hs in hist_sets)
+    assert pick["game"]["best_historical_match"]["max_match_count"] < 5
+
+    # Must satisfy balanced structure (sum 100..175, odd 2..4)
+    assert 100 <= sum(nums) <= 175
+    assert 2 <= sum(1 for n in nums if n % 2 == 1) <= 4
+
+    # Must improve EV over uniform 500 baseline
+    assert pick["plain_summary"]["ev_gross_per_1000"] > 540.0
+    assert pick["plain_summary"]["defense_multiple"] >= 4.0

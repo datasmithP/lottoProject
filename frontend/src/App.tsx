@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Sliders, Grid3X3, FlaskConical } from 'lucide-react';
+import { Sparkles, Sliders, Grid3X3, FlaskConical } from 'lucide-react';
 import type { OverviewResponse, SyncResponse } from './types';
 import {
   fetchOverview,
@@ -10,12 +10,13 @@ import {
   type DataMode,
 } from './api';
 import { RandomnessBanner } from './components/RandomnessBanner';
+import { SimpleRecipePanel } from './components/SimpleRecipePanel';
 import { WeightStudio } from './components/WeightStudio';
 import { BallHeatmap } from './components/BallHeatmap';
 import { FilterAnatomy } from './components/FilterAnatomy';
 import { BacktestPanel } from './components/BacktestPanel';
 
-type ActiveTab = 'studio' | 'anatomy' | 'backtest';
+type ActiveTab = 'simple' | 'studio' | 'anatomy' | 'backtest';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -23,7 +24,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('studio');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('simple');
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [dataMode, setDataMode] = useState<DataMode>(getActiveDataMode());
   const [datasetUpdatedAt, setDatasetUpdatedAt] = useState<string | null>(null);
@@ -189,20 +190,26 @@ export function App() {
 
   const tabs: Array<{ id: ActiveTab; label: string; mobileLabel: string; icon: React.ReactNode }> = [
     {
+      id: 'simple',
+      label: '간편 1조합 추천',
+      mobileLabel: '간편 추천',
+      icon: <Sparkles className="w-4 h-4 shrink-0" />,
+    },
+    {
       id: 'studio',
-      label: '가중치 비교 & 추천 스튜디오',
-      mobileLabel: '추천 스튜디오',
+      label: '커스텀 가중치 스튜디오',
+      mobileLabel: '커스텀',
       icon: <Sliders className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'anatomy',
-      label: '45개 번호 해부 & 내 번호 진단기',
-      mobileLabel: '내 번호 진단',
+      label: '45개 번호 해부 & 내 번호 진단',
+      mobileLabel: '번호 진단',
       icon: <Grid3X3 className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'backtest',
-      label: '전 회차 워크포워드 백테스트 & 필터 진실',
+      label: '전 회차 백테스트 & 필터 진실',
       mobileLabel: '백테스트',
       icon: <FlaskConical className="w-4 h-4 shrink-0" />,
     },
@@ -214,6 +221,7 @@ export function App() {
         overview={overview}
         dataMode={dataMode}
         datasetUpdatedAt={datasetUpdatedAt}
+        compact={activeTab === 'simple'}
         syncing={syncing}
         syncStatus={syncStatus}
         canInstallPwa={installPrompt !== null}
@@ -226,24 +234,27 @@ export function App() {
         {/* Primary Navigation Tabs */}
         <nav
           aria-label="대시보드 탭"
-          className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-slate-800 pb-3"
+          className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-slate-800 pb-3"
         >
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
+            const isSimple = tab.id === 'simple';
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={[
-                  'inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all border',
+                  'inline-flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 px-1.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all border',
                   active
-                    ? 'bg-sky-500/15 border-sky-400/60 text-sky-200 shadow-sm'
+                    ? isSimple
+                      ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200 shadow-sm'
+                      : 'bg-sky-500/15 border-sky-400/60 text-sky-200 shadow-sm'
                     : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700',
                 ].join(' ')}
               >
                 {tab.icon}
-                <span className="sm:hidden truncate">{tab.mobileLabel}</span>
+                <span className="sm:hidden truncate max-w-full">{tab.mobileLabel}</span>
                 <span className="hidden sm:inline">{tab.label}</span>
               </button>
             );
@@ -251,6 +262,13 @@ export function App() {
         </nav>
 
         {/* Tab Views */}
+        {activeTab === 'simple' && (
+          <SimpleRecipePanel
+            onInspectCombo={handleInspectCombo}
+            onOpenCustomStudio={() => setActiveTab('studio')}
+          />
+        )}
+
         {activeTab === 'studio' && (
           <WeightStudio models={overview.models} onInspectCombo={handleInspectCombo} />
         )}

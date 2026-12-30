@@ -12,6 +12,7 @@ import {
   computeFactorVectors,
   generateRecommendations,
 } from '../recommender';
+import { computeRecentRepeatNumbers, generateSimpleRecipePick } from '../simpleRecipe';
 import {
   analyzeCombinationStructure,
   calcAcValue,
@@ -330,5 +331,45 @@ describe('Recommender, Strategy Comparison, Overview, and Strict Walk-Forward Ba
     expect(byKey.ev_anti_popularity.avg_ev_gross_per_1000).toBeGreaterThan(
       byKey.uniform_baseline.avg_ev_gross_per_1000,
     );
+  });
+
+  it('generates Simple 1-Combo Recipe pick respecting all active filters', () => {
+    const { consecutiveStreak, recent3Repeats } = computeRecentRepeatNumbers(fullDraws);
+    expect(consecutiveStreak.every((n) => recent3Repeats.includes(n))).toBe(true);
+    // Verify round 1255 & 1256 streak (#23) when latest is 1256
+    if (fullDraws[fullDraws.length - 1].round_no === 1256) {
+      expect(consecutiveStreak).toContain(23);
+    }
+
+    const pick = generateSimpleRecipePick(
+      fullDraws,
+      {
+        exclude_past_overlap: true,
+        exclude_recent_repeat: true,
+        avoid_crowded_patterns: true,
+        balanced_structure: true,
+      },
+      { seed: 20261230 },
+    );
+    const nums = pick.game.numbers;
+    expect(nums.length).toBe(6);
+    expect(pick.game.ev.theoretical_rank1_odds_label).toBe('1 / 8,145,060');
+
+    // Excludes recent consecutive/repeat numbers
+    for (const ex of pick.excluded_numbers) {
+      expect(nums).not.toContain(ex);
+    }
+    // Excludes all historical >=5 overlap (including exact 6-number past winners)
+    expect(pick.game.best_historical_match.max_match_count).toBeLessThan(5);
+    // Balanced sum 100..175 & odd 2..4
+    const totalSum = nums.reduce((a, b) => a + b, 0);
+    const oddCnt = nums.filter((n) => n % 2 === 1).length;
+    expect(totalSum).toBeGreaterThanOrEqual(100);
+    expect(totalSum).toBeLessThanOrEqual(175);
+    expect(oddCnt).toBeGreaterThanOrEqual(2);
+    expect(oddCnt).toBeLessThanOrEqual(4);
+    // EV meaningfully above 500 uniform baseline
+    expect(pick.plain_summary.ev_gross_per_1000).toBeGreaterThan(540);
+    expect(pick.plain_summary.defense_multiple).toBeGreaterThanOrEqual(4.0);
   });
 });

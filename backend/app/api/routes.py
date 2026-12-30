@@ -17,6 +17,7 @@ from app.analytics.recommender import (
     MODEL_CATALOG,
     compare_strategies,
     generate_recommendations,
+    generate_simple_recipe_pick,
 )
 from app.analytics.stats import (
     TOTAL_COMBINATIONS,
@@ -81,6 +82,14 @@ class CompareRequest(BaseModel):
         default_factory=lambda: StrategyConfig(preset="ev_anti_popularity")
     )
     n_games: int = Field(default=5, ge=1, le=20)
+    seed: int | None = None
+
+
+class SimplePickRequest(BaseModel):
+    exclude_past_overlap: bool = True
+    exclude_recent_repeat: bool = True
+    avoid_crowded_patterns: bool = True
+    balanced_structure: bool = True
     seed: int | None = None
 
 
@@ -262,6 +271,22 @@ def post_compare(payload: CompareRequest, request: Request) -> dict[str, Any]:
         strategy_b=payload.strategy_b.to_dict(),
         n_games=payload.n_games,
         seed=payload.seed,
+    )
+
+
+@router.post("/simple-pick")
+def post_simple_pick(payload: SimplePickRequest, request: Request) -> dict[str, Any]:
+    db = _get_db(request)
+    draws = db.get_all_draws()
+    pop_model = _get_cached_popularity_model(request, draws)
+    return generate_simple_recipe_pick(
+        draws,
+        exclude_past_overlap=payload.exclude_past_overlap,
+        exclude_recent_repeat=payload.exclude_recent_repeat,
+        avoid_crowded_patterns=payload.avoid_crowded_patterns,
+        balanced_structure=payload.balanced_structure,
+        seed=payload.seed,
+        popularity_model=pop_model,
     )
 
 
