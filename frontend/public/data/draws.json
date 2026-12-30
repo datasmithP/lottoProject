@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "description": "Lotto 6/45 official draw history for static web / GitHub Pages deployment",
-  "updated_at": "2026-12-30T05:35:17Z",
+  "updated_at": "2026-12-30T06:05:20Z",
   "first_round": 1,
-  "latest_round": 1252,
-  "latest_draw_date": "20261128",
-  "rounds_count": 1252,
+  "latest_round": 1256,
+  "latest_draw_date": "20261226",
+  "rounds_count": 1256,
   "draws": [
     {"round_no":1,"draw_date":"20021207","n1":10,"n2":23,"n3":29,"n4":33,"n5":37,"n6":40,"bonus":16,"rank1_winners":0,"rank1_prize":0,"rank1_total_prize":863604600,"rank2_winners":1,"rank2_prize":143934100,"rank3_winners":28,"rank3_prize":5140500,"auto_winners":0,"manual_winners":0,"semi_auto_winners":0,"total_sales":3681782000,"data_source":"api"},
     {"round_no":2,"draw_date":"20021214","n1":9,"n2":13,"n3":21,"n4":25,"n5":32,"n6":42,"bonus":2,"rank1_winners":1,"rank1_prize":2002006800,"rank1_total_prize":2002006800,"rank2_winners":2,"rank2_prize":94866800,"rank3_winners":103,"rank3_prize":1842000,"auto_winners":0,"manual_winners":0,"semi_auto_winners":0,"total_sales":4904274000,"data_source":"api"},
@@ -1258,6 +1258,10 @@
     {"round_no":1249,"draw_date":"20261107","n1":2,"n2":11,"n3":16,"n4":25,"n5":34,"n6":35,"bonus":14,"rank1_winners":14,"rank1_prize":2025045509,"rank1_total_prize":28350637126,"rank2_winners":93,"rank2_prize":50807594,"rank3_winners":3550,"rank3_prize":1331016,"auto_winners":7,"manual_winners":7,"semi_auto_winners":0,"total_sales":118161409000,"data_source":"api"},
     {"round_no":1250,"draw_date":"20261114","n1":1,"n2":5,"n3":18,"n4":23,"n5":27,"n6":28,"bonus":8,"rank1_winners":9,"rank1_prize":3103164459,"rank1_total_prize":27928480131,"rank2_winners":100,"rank2_prize":46547467,"rank3_winners":3120,"rank3_prize":1491906,"auto_winners":9,"manual_winners":0,"semi_auto_winners":0,"total_sales":116731227000,"data_source":"api"},
     {"round_no":1251,"draw_date":"20261121","n1":14,"n2":18,"n3":19,"n4":29,"n5":40,"n6":45,"bonus":1,"rank1_winners":14,"rank1_prize":2068843286,"rank1_total_prize":28963806004,"rank2_winners":96,"rank2_prize":50284386,"rank3_winners":2851,"rank3_prize":1693196,"auto_winners":14,"manual_winners":0,"semi_auto_winners":0,"total_sales":116992886000,"data_source":"api"},
-    {"round_no":1252,"draw_date":"20261128","n1":9,"n2":19,"n3":23,"n4":28,"n5":33,"n6":44,"bonus":43,"rank1_winners":16,"rank1_prize":1759099758,"rank1_total_prize":28145596128,"rank2_winners":84,"rank2_prize":55844437,"rank3_winners":3704,"rank3_prize":1266451,"auto_winners":7,"manual_winners":8,"semi_auto_winners":1,"total_sales":118670143000,"data_source":"api"}
+    {"round_no":1252,"draw_date":"20261128","n1":9,"n2":19,"n3":23,"n4":28,"n5":33,"n6":44,"bonus":43,"rank1_winners":16,"rank1_prize":1759099758,"rank1_total_prize":28145596128,"rank2_winners":84,"rank2_prize":55844437,"rank3_winners":3704,"rank3_prize":1266451,"auto_winners":7,"manual_winners":8,"semi_auto_winners":1,"total_sales":118670143000,"data_source":"api"},
+    {"round_no":1253,"draw_date":"20261205","n1":6,"n2":12,"n3":16,"n4":20,"n5":32,"n6":41,"bonus":18,"rank1_winners":16,"rank1_prize":1681434985,"rank1_total_prize":26902959760,"rank2_winners":89,"rank2_prize":50380075,"rank3_winners":3799,"rank3_prize":1180265,"auto_winners":9,"manual_winners":6,"semi_auto_winners":1,"total_sales":115131506000,"data_source":"api"},
+    {"round_no":1254,"draw_date":"20261212","n1":24,"n2":33,"n3":36,"n4":39,"n5":41,"n6":43,"bonus":23,"rank1_winners":20,"rank1_prize":1465062394,"rank1_total_prize":29301247880,"rank2_winners":74,"rank2_prize":65993802,"rank3_winners":3058,"rank3_prize":1596973,"auto_winners":13,"manual_winners":6,"semi_auto_winners":1,"total_sales":118150581000,"data_source":"api"},
+    {"round_no":1255,"draw_date":"20261219","n1":4,"n2":14,"n3":16,"n4":23,"n5":31,"n6":45,"bonus":27,"rank1_winners":14,"rank1_prize":2038660849,"rank1_total_prize":28541251886,"rank2_winners":73,"rank2_prize":65162676,"rank3_winners":3266,"rank3_prize":1456484,"auto_winners":10,"manual_winners":4,"semi_auto_winners":0,"total_sales":118753945000,"data_source":"api"},
+    {"round_no":1256,"draw_date":"20261226","n1":9,"n2":10,"n3":15,"n4":21,"n5":23,"n6":40,"bonus":28,"rank1_winners":15,"rank1_prize":2011547200,"rank1_total_prize":30173208000,"rank2_winners":76,"rank2_prize":66169316,"rank3_winners":2980,"rank3_prize":1687540,"auto_winners":12,"manual_winners":2,"semi_auto_winners":1,"total_sales":123779558000,"data_source":"api"}
   ]
 }

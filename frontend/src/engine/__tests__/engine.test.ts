@@ -44,6 +44,8 @@ function loadDrawsFile(relFromRepoRoot: string): DrawRecord[] {
 
 const seedDraws = loadDrawsFile('backend/data/sample_draws.json');
 const fullDraws = loadDrawsFile('frontend/public/data/draws.json');
+// Frozen 1..1252 slice for exact Python (scipy/sklearn) golden numerical parity across weekly updates
+const goldenDraws1252 = fullDraws.filter((d) => d.round_no <= 1252);
 
 describe('Combinatorial math & AC value invariants', () => {
   it('matches exact C(45,6) and exhaustive combinatorial identities', () => {
@@ -138,10 +140,10 @@ describe('2026 Korean tax law & Farrell (2000) mixed-choice EV', () => {
   });
 });
 
-describe('Cross-language numerical parity with Python (scipy & scikit-learn) on 1,252 official draws', () => {
-  it('matches scipy.stats.chisquare (df=44) exactly on full 1,252 draws', () => {
-    expect(fullDraws.length).toBe(1252);
-    const chi2 = chiSquareUniformityTest(fullDraws);
+describe('Cross-language numerical parity with Python (scipy & scikit-learn) on 1..1,252 golden slice', () => {
+  it('matches scipy.stats.chisquare (df=44) exactly on rounds 1..1,252', () => {
+    expect(goldenDraws1252.length).toBe(1252);
+    const chi2 = chiSquareUniformityTest(goldenDraws1252);
     expect(chi2.df).toBe(44);
     expect(chi2.total_draws).toBe(1252);
     expect(chi2.statistic).toBeCloseTo(29.1781, 4);
@@ -150,18 +152,18 @@ describe('Cross-language numerical parity with Python (scipy & scikit-learn) on 
     expect(chi2.is_consistent_with_uniform).toBe(true);
     expect(chi2.expected_per_ball).toBe(166.93);
 
-    const balls = computeBallStatistics(fullDraws);
+    const balls = computeBallStatistics(goldenDraws1252);
     expect(balls.length).toBe(45);
-    expect(balls.reduce((s, b) => s + b.count, 0)).toBe(6 * fullDraws.length);
+    expect(balls.reduce((s, b) => s + b.count, 0)).toBe(6 * goldenDraws1252.length);
 
-    const dist = computeFilterDistributions(fullDraws);
+    const dist = computeFilterDistributions(goldenDraws1252);
     expect(dist.ac_distribution.length).toBe(11);
     expect(dist.odd_even_distribution.length).toBe(7);
     expect(dist.carryover_distribution.length).toBe(7);
   });
 
   it('matches sklearn.linear_model.Ridge(alpha=12.0) coefficients and popularity scores exactly', () => {
-    const pm = new PopularityModel().fit(fullDraws);
+    const pm = new PopularityModel().fit(goldenDraws1252);
     const summary = pm.modelSummary();
     expect(summary.ridge_fitted).toBe(true);
     expect(summary.train_samples).toBe(988);
@@ -195,8 +197,8 @@ describe('Cross-language numerical parity with Python (scipy & scikit-learn) on 
   });
 
   it('matches Python 6-factor ball weight vectors to 5+ decimal places', () => {
-    const pm = new PopularityModel().fit(fullDraws);
-    const vecs = computeFactorVectors(fullDraws, pm);
+    const pm = new PopularityModel().fit(goldenDraws1252);
+    const vecs = computeFactorVectors(goldenDraws1252, pm);
     for (const k of ALL_MODEL_KEYS) {
       const mean = vecs[k].reduce((s, v) => s + v, 0) / 45;
       expect(mean).toBeCloseTo(1.0, 6);
@@ -274,11 +276,11 @@ describe('Recommender, Strategy Comparison, Overview, and Strict Walk-Forward Ba
     expect(cmp.comparison_delta.alpha_diff_b_minus_a).toBeLessThan(0);
   });
 
-  it('builds complete OverviewResponse from full 1,252 draws including landmark rounds', () => {
+  it('builds complete OverviewResponse from live draws.json including landmark rounds', () => {
     const overview = buildOverviewFromDraws(fullDraws);
-    expect(overview.total_draws).toBe(1252);
+    expect(overview.total_draws).toBeGreaterThanOrEqual(1252);
     expect(overview.first_round).toBe(1);
-    expect(overview.latest_draw?.round_no).toBe(1252);
+    expect(overview.latest_draw?.round_no).toBeGreaterThanOrEqual(1252);
     expect(overview.notable_rounds.map((r) => r.round_no)).toEqual([1019, 1128, 1208]);
     expect(overview.models.length).toBe(6);
   });
@@ -313,7 +315,8 @@ describe('Recommender, Strategy Comparison, Overview, and Strict Walk-Forward Ba
     );
   });
 
-  it('runs full 1,252-draw walk-forward backtest (101..1252) cleanly with zero leakage', () => {
+  it('runs full live-dataset walk-forward backtest (101..latest) cleanly with zero leakage', () => {
+    const latestRound = fullDraws[fullDraws.length - 1].round_no;
     const bt = runWalkForwardBacktest(fullDraws, {
       startRound: 100,
       gamesPerRound: 5,
@@ -321,8 +324,8 @@ describe('Recommender, Strategy Comparison, Overview, and Strict Walk-Forward Ba
     });
     expect(bt.leakage_check_passed).toBe(true);
     expect(bt.first_evaluated_round).toBe(101);
-    expect(bt.last_evaluated_round).toBe(1252);
-    expect(bt.evaluated_rounds).toBe(1152);
+    expect(bt.last_evaluated_round).toBe(latestRound);
+    expect(bt.evaluated_rounds).toBe(fullDraws.length - 100);
     const byKey = Object.fromEntries(bt.strategies.map((s) => [s.key, s]));
     expect(byKey.ev_anti_popularity.avg_ev_gross_per_1000).toBeGreaterThan(
       byKey.uniform_baseline.avg_ev_gross_per_1000,
